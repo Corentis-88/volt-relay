@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#071023">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="description" content="Battle ten mechanical wardens, steal their powers and take new routes across ten pixel worlds. Play Volt Relay in your browser.">
+<title>Volt Relay — Corentis</title>
+<link rel="icon" href="assets/bolt.svg">
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#040819;overscroll-behavior:none;color:#edffff;font:700 16px monospace}
+main{position:fixed;inset:0;display:grid;place-items:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+canvas{image-rendering:pixelated;display:block;outline:none;cursor:pointer}
+aside{display:none;text-align:center;padding:16px;line-height:1.7;align-items:center;justify-content:center;flex-direction:column;position:absolute;inset:0;background:radial-gradient(ellipse at bottom,#185a8e,#070e29 67%)}
+aside h1{font:1000 italic 14vw/1 system-ui;letter-spacing:-.07em;text-shadow:0 5px #e96400,0 10px #702b0a;margin:20px 0 34px}
+aside b{font-size:18px;color:#ffdc74}aside p{max-width:270px;color:#a6dfe7}
+@media (orientation:portrait){aside{display:flex}canvas{visibility:hidden}}
+</style>
+</head>
+<body><main><canvas id="screen" width="480" height="270" tabindex="0" aria-label="Volt Relay. Press Enter to start. Move with arrows, jump with Z, tap X to shoot or hold and release to fire a charged shot, dash with C, switch with Q and E or choose a power with V, pause with Escape."></canvas>
+<aside><img width="64" height="64" alt="" src="assets/bolt.svg"><h1>VOLT RELAY</h1><b>ROTATE TO PLAY</b><p>Turn your device sideways and unlock screen rotation.</p></aside></main>
+<script src="core.js"></script><script src="art.js"></script><script src="world.js"></script><script src="game.js"></script></body></html>
