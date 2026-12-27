@@ -92,6 +92,14 @@ class Run{
  constructor(id,assist,weapon,fx=()=>{},armor=0){
   Object.assign(this,makeMap(id));
   this.id=id;this.assist=assist;this.weapon=weapon;this.fx=fx;this.time=0;
+  // Optional fuse pods sit clear of enemies, sockets and the checkpoint.
+  this.pods=[];
+  for(const q of this.platforms){
+   if(!["-","","l","r","i"].includes(q.type)||q.w<108||q.rail||q.off||q.x>=this.door-180)continue;
+   const x=Math.max(q.x+35,q.x+q.w*.32);
+   if(x<110||x<(this.pods.at(-1)?.x||-400)+490||this.sites.some(s=>x>s.x-170&&x<s.end+35)||this.enemies.some(e=>Math.abs(e.x-x)<48))continue;
+   this.pods.push({x,y:q.base,open:false});
+  }
   this.beacons=[this.sites[0].x-97,this.checkpoint,this.sites[1].x-97,this.door-104];
   this.width=480;this.start=46;this.stars=0;this.deaths=0;this.maxHP=(assist?26:16)+armor;
   this.spawn();this.message=stages[id].name;this.msgTime=1.7;
@@ -99,10 +107,15 @@ class Run{
  spawn(){
   const x=this.start, y=this.platforms.find(q=>x>=q.x&&x<q.x+q.w).base;
   this.p={x,y,vx:0,vy:0,dir:1,hp:this.maxHP,inv:.7,ground:true,step:0,grace:.1,buffer:0,dash:0,cool:0,charge:0,muzzle:0};
+  this.p.land=0;this.events=[];
   this.dead=0;this.cam=Math.max(0,x-100);this.boss=null;this.bullets=[];this.parts=[];
   this.surge=0;this.lava=0;this.danger=null;this.beaconNote=0;
   this.shake=0;this.win=0;this.salvo=0;this.alert=null;this.nextVolley=.76;
   this.platforms.forEach(q=>{q.fall=0;q.y=q.base});
+ }
+ pulse(x,y,color,size,kind="hit"){
+  if(this.events.length>=18)this.events.shift();
+  this.events.push({x,y,color,size,kind,start:this.time});
  }
  say(message){this.message=message;this.msgTime=1.25}
  burst(x,y,color,count=8,offset=0){
@@ -125,7 +138,8 @@ class Run{
  // A magnetic catch accepts lobs and waves as well as straight shots.
  activate(site){
   if(site.on)return;
-  site.on=true;site.path.off=false;
+  site.on=true;site.path.off=false;site.linkedAt=this.time;
+  this.pulse(site.x,177,weaponColor(site.weapon),17,"link");
   for(const q of this.platforms)if(q.rail&&q.x>=site.x&&q.x<site.end){
    q.off=true;q.fold=this.time;this.burst(q.x+q.w/2,q.y,weaponColor(site.weapon),7)
   }
@@ -136,7 +150,7 @@ class Run{
  fire(){
   const p=this.p,d=p.dir,x=p.x+14*d,y=p.y-15,n=this.weapon;
   const big=p.charge>=.72,power=big?5:1;
-  p.charge=0;p.muzzle=.13;
+  p.charge=0;p.muzzle=.13;p.heavy=big;
   const shoot=(v=409,dy=0,opts={})=>this.shot(x,y,v*d,dy,{mine:true,n,r:big?8:4,dmg:power,color:weaponColor(n),big,...opts});
   let focus=this.sites.find(s=>!s.on&&s.weapon===n&&s.x-p.x<162&&s.end>p.x&&d>0);
   if(focus)this.activate(focus);
@@ -237,7 +251,7 @@ class Run{
  // Attacks have a visible wind-up. All jumps and rushes use a fixed landing target.
  guardian(dt){
   const b=this.boss,p=this.p;
-  b.age+=dt;b.cd-=dt;b.hit-=dt;
+  b.age+=dt;b.cd-=dt;b.hit-=dt;b.recovery=Math.max(0,(b.recovery||0)-dt);
   let angry=b.hp<=b.max/2, left=this.door+44,right=this.door+this.width-44;
   if(angry&&!b.awake){b.awake=true;this.fx("alarm");this.say("OVERDRIVE");this.burst(b.x,b.y-28,weaponColor(this.id+1),22)}
   if(b.move){
@@ -264,7 +278,7 @@ class Run{
    const rain=(n,fall=155)=>{
     for(let j=0;j<n;j++)this.shot(clamp(b.aim+(j-(n-1)/2)*59,left-16,right+16),-j*17,0,fall,{r:6,icicle:true});
    };
-   b.warn=false;b.cd=angry?1.49:1.87;this.fx("attack");
+   b.warn=false;b.recovery=.32;b.cd=angry?1.49:1.87;this.fx("attack");
    const odd=i%2;
    switch(this.id){
     case 0:if(odd)move(82,1.02);else fan(angry?5:3,.32,134);break;
@@ -306,6 +320,13 @@ class Run{
     }
     continue;
    }
+   if(!b)for(const pod of this.pods){
+    if(pod.open||Math.abs(pod.x-a.x)>a.r+8||Math.abs(pod.y-12-a.y)>a.r+9)continue;
+    pod.open=true;
+    const tint=weaponColor(this.id+1);
+    this.pulse(pod.x,pod.y-12,tint,18,"pod");this.burst(pod.x,pod.y-10,tint,9);this.fx("pop");
+    this.loot.push({x:pod.x,y:pod.y-16,repair:true});
+   }
    for(let s of this.sites)if(s.weapon===a.n&&!s.on&&Math.abs(a.x-s.x)<15&&a.y>142)this.activate(s);
    if(b&&Math.abs(a.x-b.x)<24+a.r&&Math.abs(a.y-b.y+32)<32+a.r){
     a.life=0;
@@ -313,7 +334,9 @@ class Run{
     b.hp-=a.dmg*(a.n===stages[this.id].weak?2:1);b.hit=.085;
     this.burst(a.x,a.y,a.color,3);
     if(b.hp<=0){
-     this.win=2.05;this.shake=.28;this.burst(b.x,b.y-20,stages[this.id].pal[5],52);
+     this.win=2.05;this.shake=.28;
+     for(let i=0;i<5;i++){this.pulse(b.x+Math.sin(i*4)*21,b.y-32+Math.cos(i*4)*18,weaponColor(this.id+1),28+i*4);this.events.at(-1).start+=i*.14}
+     this.burst(b.x,b.y-20,stages[this.id].pal[5],52);
      this.bullets=[];this.fx("win");return;
     }
    }else if(!b)for(let e of this.enemies){
@@ -321,11 +344,11 @@ class Run{
     a.last=e;e.hit=.09;e.hp-=a.dmg;
     if(a.n===4)e.frost=1.3;
     if(a.chain)for(const v of this.enemies)if(v!==e&&v.hp>0&&Math.abs(v.x-e.x)<220){
-     v.hp-=3;v.hit=.13;
+     v.hp-=3;v.hit=.13;if(v.hp<=0)this.pulse(v.x,v.y-13,a.color,17);
      for(let l=0;l<=10;l++)this.burst(e.x+(v.x-e.x)*l*.1,e.y-10+(v.y-e.y)*l*.1,a.color,1);
     }
     this.burst(a.x,a.y,a.color,3);
-    if(e.hp<=0){this.fx("pop");this.burst(e.x,e.y-12,"#ff8041",12)}
+    if(e.hp<=0){this.pulse(e.x,e.y-12,a.color,19);this.fx("pop");this.burst(e.x,e.y-12,"#ff8041",12)}
     if(!a.pierce){a.life=0;break}
    }
   }
@@ -335,6 +358,7 @@ class Run{
   this.width=width;
   const p=this.p;
   this.time+=dt;this.shake-=dt;this.msgTime-=dt;
+  if(this.events.length)this.events=this.events.filter(event=>this.time-event.start<.61);
   for(const a of this.parts){a.life-=dt;a.x+=a.vx*dt;a.vy+=218*dt;a.y+=a.vy*dt}
   this.parts=this.parts.filter(a=>a.life>0);
   if(this.dead){this.dead-=dt;if(this.dead<=0){this.spawn();this.say("REBOOTED")}return}
@@ -352,7 +376,7 @@ class Run{
    if(d.ttl<=0)this.danger=null;
    else if(Math.abs(p.x-d.x)<d.w+6&&Math.abs(p.y-14-d.y)<d.h+11)this.hurt(3,d.x);
   }
-  p.inv-=dt;p.muzzle-=dt;p.dash-=dt;p.cool-=dt;p.buffer-=dt;
+  p.land=Math.max(0,p.land-dt);p.inv-=dt;p.muzzle-=dt;p.dash-=dt;p.cool-=dt;p.buffer-=dt;
   if(p.ground){p.grace=.105;p.airDash=false;p.flown=false}else p.grace-=dt;
   if(k.jumpPress){
    // The pressure dome, sky turbines and orbital ring permit extra aerial movement.
@@ -387,6 +411,9 @@ class Run{
   for(let q of this.platforms){
    if(q.off||p.x<q.x-5||p.x>q.x+q.w+5||q.y>272)continue;
    if(p.vy>=0&&oldY<=q.y+1&&p.y>=q.y-.01){
+    if(p.vy>165&&q.type!=="a"){
+     p.land=.16;p.impact=Math.min(p.vy/340,1);this.pulse(p.x,q.y-2,weaponColor(this.weapon),14,"land");
+    }
     p.base=q;p.y=q.y;p.vy=0;p.ground=true;p.launched=false;
     if(q.type==="f"&&!q.fall)q.fall=.01;
     let mid=Math.abs(p.x-q.x-q.w/2);
@@ -428,7 +455,7 @@ class Run{
   else for(let e of this.enemies)this.enemy(e,dt);
   for(let item of this.loot)if(!item.got&&Math.abs(p.x-item.x)<14&&Math.abs(p.y-item.y-14)<18){
    item.got=true;this.fx("save");this.burst(item.x,item.y,"#ffe94a");
-   if(item.star){this.stars|=item.star;this.say("VOLT CORE")}else p.hp=Math.min(this.maxHP,p.hp+6);
+   if(item.star){this.stars|=item.star;this.say("VOLT CORE")}else p.hp=Math.min(this.maxHP,p.hp+(item.repair?1:6));
   }
   if(!this.dead)this.projectiles(dt);
  }

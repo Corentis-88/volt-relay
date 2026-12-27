@@ -43,10 +43,18 @@ Pick any stage. For a first run, try **Canopy Ark**, then take Briar into **Jets
 
 </details>
 
+## New in 1.1
+
+* Shoot the small lit repair boxes for one health point. They break once per visit, and shots carry through.
+* Watch the wardens wind up. Floor chevrons mark a rush, vertical arrows mark falling hazards, and brackets show a landing. The second half of a fight lifts the music.
+* Kestrel leans into each stride and recoils on a charged shot. Take the lit shortcut after the relay opens. Reduced motion keeps the tactical cues.
+
 ## Running locally
 
 Serve the repository root with `python -m http.server 8080`, then open [localhost](http://localhost:8080). No build step or runtime libraries are required. The game uses Canvas 2D, a fixed 60 Hz simulation and Web Audio. All art, music and sounds are served with the game.
 
 `node tests/verify.cjs` plays all ten routes at three arena widths with Pulse and the recommended power. It also checks manual fire, pickups, shortcuts, saves after death and weakness damage.
 
-Made with Corentis Studio 4.4. Original generated art and music, hand-coded pixel animation, a Bob and Blender power core, and a mix of jsfxr and synthesized sound effects.
+`node tests/action.cjs` checks breakable boxes, landings, warning frames and second-phase changes across the ten worlds.
+
+Made with Corentis Studio 4.5. Original generated art and music, hand-coded pixel animation, a Bob and Blender power core, and a mix of jsfxr and synthesized sound effects.

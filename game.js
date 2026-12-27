@@ -4,7 +4,7 @@ let save={checkpoints:{},lastStage:0,clear:0,cells:Array(10).fill(0),sound:true,
 try{Object.assign(save,JSON.parse(localStorage.getItem(key))||{})}catch{localOK=false}
 function remember(){try{localStorage.setItem(key,JSON.stringify(save))}catch{localOK=false}}
 // One mixer. Unlock in a gesture, switch music at the arena door.
-let mixer,master,track,trackID="",volume;
+let mixer,master,track,trackID="",volume,filter,outgoing;
 const bank={};
 async function decode(id,ext){
  try{
@@ -18,7 +18,9 @@ function unlock(){
   if(!mixer){
    mixer=new (window.AudioContext||window.webkitAudioContext)();
    master=mixer.createGain();master.gain.value=.85;master.connect(mixer.destination);
-   volume=mixer.createGain();volume.connect(master);
+   volume=mixer.createGain();filter=mixer.createBiquadFilter();
+   filter.type="lowpass";filter.Q.value=-4;filter.frequency.value=19000;
+   volume.connect(filter);filter.connect(master);
    for(let id of ["drive","duel"])decode(id,"mp3");
    for(let id of ["latch","brass","seat","receiver"])decode(id,"wav");
   }
@@ -32,11 +34,20 @@ function syncScore(){
  const id=live&&run?.boss&&!run.win?"duel":"drive";
  let now=mixer.currentTime;
  master.gain.setTargetAtTime(save.sound&&!document.hidden?.85:0,now,.02);
- volume.gain.setTargetAtTime(live&&scene!=="play"?.12:live?.45:.32,now,.05);
- if(id===trackID||!bank[id])return;
- if(track)track.stop();
- track=mixer.createBufferSource();track.buffer=bank[id];track.loop=true;
- track.connect(volume);track.start();trackID=id
+ const dim=live&&scene!=="play",climax=id==="duel"&&run.boss.awake;
+ volume.gain.setTargetAtTime(dim?.12:climax?.49:live?.44:.32,now,.065);
+ filter.frequency.setTargetAtTime(dim?1350:id==="duel"&&!climax?8800:19000,now,.09);
+ if(id!==trackID&&bank[id]){
+  if(track){
+   outgoing.gain.setTargetAtTime(.0001,now,.06);track.stop(now+.4)
+  }
+  outgoing=mixer.createGain();outgoing.gain.value=0;outgoing.connect(volume);
+  const lane=outgoing;
+  track=mixer.createBufferSource();track.buffer=bank[id];track.loop=true;
+  track.connect(lane);track.onended=()=>lane.disconnect();track.start();trackID=id;
+  lane.gain.setTargetAtTime(1,now,.07);
+ }
+ if(track)track.playbackRate.setTargetAtTime(climax?1.044:1,now,.48)
 }
 const tones={link:[376,1550,.28],jump:[240,750,.124],shot:[912,190,.076],dash:[470,80,.118],hit:[211,42,.18],pop:[157,53,.126],
  save:[725,1390,.16],click:[555,820,.066],die:[524,41,.6],power:[1288,89,.191],warn:[317,503,.12],win:[322,1570,.55],alarm:[144,533,.26],thud:[101,29,.16],attack:[275,67,.137]};
@@ -528,10 +539,10 @@ function tick(now){
  remaining+=dt;
  while(remaining>=1/60){
   if(scene==="play"){
-   const priorStart=run.start,wasBoss=!!run.boss;
+   const priorStart=run.start,wasBoss=!!run.boss,wasAwake=!!run.boss?.awake;
    const result=run.update({left:active("left"),right:active("right"),jump:active("jump"),fire:active("fire"),fireRelease,jumpPress,dashPress},W);
    jumpPress=dashPress=fireRelease=false;
-   if(wasBoss!==!!run.boss||run.win>0&&trackID==="duel")syncScore();
+   if(wasBoss!==!!run.boss||wasAwake!==!!run.boss?.awake||run.win>0&&trackID==="duel")syncScore();
    if(run.start!==priorStart)storeFlag();
    if(result==="clear")complete();
   }

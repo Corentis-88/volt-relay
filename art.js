@@ -36,6 +36,8 @@ function text(t,x,y,c=white,s=1,align="left",shade=0){
 const assets={};
 for(const name of ["key","heads","bots","wardens","zones","zones2","core"]){
  const img=new Image();img.src="assets/"+name+(name==="core"?".png":".webp");assets[name]=img;
+ // Decode the level sheets while the title is on screen.
+ if(img.decode)img.decode().catch(()=>{});
 }
 function blit(img,sx,sy,sw,sh,x,y,w,h,smooth=false){
  if(!img.naturalWidth)return;
@@ -71,31 +73,36 @@ function stamp(pattern,pal,x,y){
 const steel="#516292",slate="#182342",copper="#ad361a",orange="#ff771e",sun="#ffbb45",cool="#76d7ff";
 function hero(x,y,p,t,s=1,w=0){
  const tone=weaponColor(w),fly=!p.ground,dashing=p.dash>0,moving=Math.abs(p.vx)>25;
- const stride=moving?Math.sin(p.step*.82):.35;
+ const phase=(p.step||0)*.82, stride=moving?Math.sin(phase):.35;
+ const flex=!fly&&!dashing&&p.land>0?Math.round(5*p.impact*Math.sin(Math.PI*p.land/.16)):0;
+ const kick=p.muzzle>0?Math.ceil((p.heavy?4:2)*(p.muzzle/.13)**2):0;
+ const rise=fly?clamp((p.vy||0)/300,-1,1):0;
  local(x,y,p.dir,s);
  if(p.inv>0){ring(0,-17,22,mint,1.5,2*t,4);ring(0,-17,21,white,1,2*t+4.5,1)}
  // Articulated ankles and knees, with a different flight pose.
  for(let side of [1,-1]){
-  const near=side<0,off=dashing?side*10:fly?side*7:Math.round(stride*9*side);
-  const lift=dashing?near?4:0:fly?near?2:7:moving?Math.round(Math.max(0,Math.cos(p.step*.82)*side)*5):0;
-  const fx=off-1,fy=-lift,kx=fx*.54+1,ky=-9-lift*.6;
-  line(-2,-13,kx-2,ky-2,ink,6);line(kx-2,ky-2,fx-2,fy-5,ink,5);
-  line(-1,-12,kx-1,ky-1,steel,3);
+  const near=side<0,off=dashing?side*10:fly?side*(7+Math.round(2*rise)):Math.round((stride*9+flex*.52)*side);
+  const lift=dashing?near?4:0:fly?near?3+Math.round(rise*2):6-Math.round(rise*3):moving?Math.round(Math.max(0,Math.cos(phase)*side)*7):0;
+  const fx=off-1,fy=-lift,kx=fx*.54+1+flex+lift*.45,ky=-9-lift*.6+flex*.6;
+  line(-2,-13+flex,kx-2,ky-2,ink,6);line(kx-2,ky-2,fx-2,fy-5,ink,5);
+  line(-1,-12+flex,kx-1,ky-1,steel,3);
+  R(kx-2,ky-3,5,5,ink);R(kx-1,ky-2,3,2,near?sun:copper);
+  if(dashing||fly&&rise<-.4)R(fx-6,fy-4,3,2,tone);
   oct(fx-5,fy-8,13,9,3,ink);oct(fx-4,fy-7,9,6,2,near?orange:copper);
   R(fx-3,fy-6,5,2,near?sun:orange);R(fx-3,fy-4,2,2,copper);
   R(fx+1,fy-4,6,3,ink);R(fx+2,fy-4,4,2,near?orange:copper);
   R(fx-3,fy-2,8,1,steel);R(fx-3,fy-2,4,1,tone);
  }
- const lean=dashing?6:moving?2:0;
- ctx.translate(lean,dashing?4:moving?Math.round(Math.abs(stride)*1.3):Math.floor(Math.sin(t*4)));
+ const lean=(dashing?6:fly?2-Math.round(rise):moving?3:0)+Math.round(flex*.5)-kick;
+ ctx.translate(lean,flex+(dashing?4:fly?Math.round(rise):moving?Math.round(Math.abs(stride)*2)-1:Math.floor(Math.sin(t*4))));
  // Twin tails.
  for(let j=1;j>=0;j--)for(let i=0;i<(moving?29:20)-j*5;i++){
-  const v=-22+Math.sin(t*11-i*.28+j)*2+i*(moving?-.11:.14)+j*4;
+  const v=-22+Math.sin(t*11-i*.28+j)*2+i*(moving?-.11:.14)+j*4-(fly?rise*i*.29:0)-flex*i*.046;
   R(-5-i,v,1,5,ink);R(-5-i,v+1,1,3,j?"#095a73":"#02a8b6");R(-5-i,v+1,1,1,j?"#18c4d4":tone);
  }
  oct(-8,-23,15,14,4,ink);R(-5,-18,10,6,steel);R(-3,-19,8,6,white);R(0,-16,3,3,slate);R(1,-16,2,2,tone);
  R(-6,-13,9,3,ink);R(-3,-12,4,1,orange);
- let swing=fly?-6:moving?-5+Math.round(stride*4):-2;
+ let swing=fly?-8+Math.round(4*rise):moving?-5+Math.round(stride*6):-2;
  line(-7,-20,swing-6,-16,ink,6);oct(swing-9,-18,8,8,2,ink);oct(swing-8,-17,6,5,2,orange);R(swing-7,-16,4,1,sun);
  oct(-9,-22,9,8,3,ink);oct(-8,-21,7,6,2,orange);R(-7,-21,4,2,sun);
  oct(-8,-23,14,6,2,ink);R(-6,-22,12,3,"#13999b");R(-5,-22,10,1,tone);
@@ -119,13 +126,17 @@ function hero(x,y,p,t,s=1,w=0){
  "      ###ccccoc#    ",
  "         ######     "
  ],{"#":ink,h:sun,o:orange,c:copper,d:"#0b1933",w:white,s:steel,t:tone},-10,-38);
- const recoil=p.muzzle>0?-2:0,aim=p.muzzle>0||p.charge>0;
- const ax=aim?11+recoil:fly?9:moving?7+Math.round(stride*2):7,ay=aim?-17:dashing?-15:-14;
+ const recoil=-Math.ceil(kick/2),aim=p.muzzle>0||p.charge>0;
+ const ax=aim?11+recoil:fly?9:moving?7+Math.round(stride*2):7,ay=aim?-17-flex-Math.floor(kick*.45):dashing?-15:-14;
  line(2,-19,ax-1,ay-1,ink,5);line(3,-18,ax,ay,steel,3);
  oct(ax-4,ay-3,9,10,3,ink);oct(ax-3,ay-2,6,7,2,orange);R(ax-2,ay-1,5,2,sun);R(ax-2,ay+3,4,1,copper);
  oct(ax+2,ay-2,6,8,2,ink);R(ax+3,ay,4,4,steel);R(ax+5,ay,2,3,tone);
  if(p.muzzle>0||p.charge>0){
-  const m=p.muzzle>0?5:1+Math.floor(p.charge*6),cx=ax+8;
+  const m=p.muzzle>0?Math.ceil((p.heavy?8:5)*p.muzzle/.13):1+Math.floor(p.charge*6),cx=ax+8;
+  if(kick>0){
+   poly(tone,cx,ay-3,cx+6+kick*3,ay,cx+2,ay+5);
+   R(cx+3,ay,3+kick*2,2,white)
+  }
   halo(cx,ay+1,m*3,tone,.86);ring(cx,ay+1,m+2,tone);ball(cx,ay+1,m,tone);ball(cx,ay,Math.max(1,m-2),white);
   if(p.charge>=.72)for(let j=0;j<5;j++)spark(cx+Math.sin(t*8+j*1.257)*12,ay+Math.cos(t*8+j*1.257)*12)
  }
@@ -173,12 +184,12 @@ function foe(e,t,id){
 // Overlapping plates and independently animated limbs, wings and tentacles.
 function guardian(b,id,t){
  const [,,light,c,h,v,sh]=stages[id].pal;
- const active=b.warn||b.move,winged=id===1||id===7,hover=winged||id===4;
+ const form=pose(b,id),winged=id===1||id===7,hover=winged||id===4;
  const up=Math.round(Math.sin(t*(hover?4:5))*(hover?4:1)),step=b.move?5*Math.sin(t*18):1;
  local(b.x,b.y,b.dir);
  if(b.hit>0)ctx.globalAlpha=.82;
  if(winged)for(let f of [-1,1]){
-  local(0,-35+up,f);ctx.rotate(.24*Math.sin(t*6));
+  local(0,-35+up,f);ctx.rotate(.24*Math.sin(t*6)-.38*form.a+.32*form.release);
   for(let j=0;j<5;j++){
    let a=j*8-28,u=id===1?48-3*j:42-2*j;
    poly(ink,6,-9,u,a-4,25,a+16,7,11);
@@ -198,13 +209,13 @@ function guardian(b,id,t){
    }
   }
  }else for(let f of [-1,1]){
-  const x=f*(12+step),y=hover?up-3:f*step<0?-3:0;
+  const x=f*(12+step+form.spread),y=hover?up-3:f*step<0?-3:0;
   line(f*6-5,-23,x-5,y-9,ink,11);line(f*6-3,-21,x-3,y-9,steel,7);
   oct(x-8,y-14,19,15,4,ink);oct(x-6,y-12,14,10,3,sh);oct(x-6,y-12,12,6,2,c);
   R(x-3,y-13,7,2,h);R(x-3,y-10,3,2,light);R(x-6,y-3,15,2,steel);
   for(let j=0;j<3;j++)R(x+1+j*3,y-5,2,3,h)
  }
- ctx.translate(0,up+(hover?-6:b.warn?3:0));
+ ctx.translate(form.lean,up+(hover?-6:0)+form.drop);
  oct(-17,-41,35,25,6,ink);oct(-14,-39,29,21,5,sh);oct(-14,-37,28,14,4,c);
  for(let f of [-1,1]){
   local(0,0,f);
@@ -222,7 +233,7 @@ function guardian(b,id,t){
  }
  let jx=4;ball(jx,-27,7,ink);ball(jx,-27,5,sh);ball(jx,-27,4,b.awake?coral:v);spark(jx,-27);
  for(let f of [1,-1]){
-  const x=f*20,y=-34+(f<0?2:0),u=f>0?active?36:24:-20,hand=active?-30:-19+f*up;
+  const x=f*20,y=-34+(f<0?2:0),u=f>0?form.forward:-20-form.spread,hand=f>0?form.high:form.far+f*up;
   local(x,y,f);
   if([0,2,3,5,6,8,9].includes(id)){
    const point=id===0?15:id===3?19:id===8?20:13;
@@ -251,11 +262,11 @@ function guardian(b,id,t){
   if(id===0||id===2||id===9){
    ring(u,hand+1,6,sh,2);ball(u,hand,4,ink);ball(u,hand,3,h);R(u-1,hand-1,2,2,white)
   }
-  if(b.warn&&f===1){ball(u+3,hand,7,coral);ball(u+3,hand,4,white);halo(u+4,hand,23,coral)}
+  if(b.warn&&f===1)chargeMark(u+6,hand,id,form,t);
  }
  const wide=[50,44,54,44,48,46,50,51,43,53][id];
  // The head nods independently of the shoulders and the attack hand.
- const dy=b.warn?3:Math.round(Math.cos(t*3));
+ const dy=Math.round(Math.cos(t*3)+form.a*(form.brace?3:1)-form.release*3);
  helmet(id,4,-33+dy,wide);
  if(b.warn)halo(10,-54,14,coral,.68);
  if(b.hit>0)halo(4,-51,35,white,.88);

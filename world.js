@@ -312,6 +312,7 @@ function drawRun(r){
   if(obj.star){coreIcon(x,y,t,20);if(Math.sin(t*8)>.65)spark(x+6,y-6)}
   else{oct(x-7,y-7,15,15,4,ink);oct(x-6,y-6,13,13,4,"#02a38f");R(x-1,y-4,3,9,white);R(x-4,y-1,9,3,white)}
  }
+ if(!b)podsAndTrails(r);
  runaway(r);
  if(r.alert&&[1,4,6,8].includes(id)){
   let y=id===4?160:r.alert.high&&id!==6?131:181;
@@ -327,13 +328,11 @@ function drawRun(r){
  }
  if(!b)for(let e of r.enemies)if(e.hp>0&&e.x<cam+W+30&&e.x>cam-30)foe(e,t,id);
  if(b&&!r.win){
-  if(b.warn){
-   const u=clamp(b.aim,cam+16,cam+W-16);
-   ring(u,b.aimY,14,coral,1.5,t*12,4.4);R(u-14,193,28,3,coral)
-  }
+  if(b.warn)telegraph(r,b);
   if(!b.move)oct(b.x-33,193,66,6,3,"#06112e99");
   guardian(b,id,t);
  }
+ impacts(r);
  if(!r.dead){
   if(p.ground)oct(p.x-13,p.y-2,27,4,2,"#06112ea9");
   if(p.dash>0){
